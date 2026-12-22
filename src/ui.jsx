@@ -17,6 +17,8 @@ const TRAZOS = {
   cerrar: 'M6 6l12 12M18 6L6 18',
   check: 'M5 12l5 5L20 7',
   play: 'M8 5l11 7-11 7z',
+  atras: 'M18 6l-8 6 8 6zM6 6v12',
+  adelante: 'M6 6l8 6-8 6zM18 6v12',
   pausa: 'M8 5v14M16 5v14',
 }
 export const Icono = ({ n, t = 20 }) => (

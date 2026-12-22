@@ -117,3 +117,22 @@ test('texto de PDF: títulos, frases partidas, cabeceras y números de página',
   assert.equal(t, '# La membrana\nÓsmosis: paso de agua por una membrana que separa dos medios.\n- Difusión: paso de solutos\nEl ADN está en el núcleo.\nEn 1953 se describió la doble hélice.\nFin.')
   assert.equal(textoDePaginas([]), '')
 })
+
+test('podcast: guion a dos voces con títulos, definiciones, prosa y preguntas', () => {
+  const t = { id: 't0', nombre: 'La célula', apuntes: '# Membrana\n- Ósmosis: paso de agua\nLa célula es la unidad. Tiene partes' }
+  const g = l.crearGuion({ nombre: 'Bio' }, t, [{ frente: '¿ADN?', dorso: 'Núcleo', fallos: 2 }])
+  assert.ok(g.some((x) => x.v === 'A' && /Membrana/.test(x.t)) && g.some((x) => x.v === 'B' && x.t === 'Paso de agua.'))
+  assert.ok(g.some((x) => x.t === 'La célula es la unidad. Tiene partes.') && g.some((x) => x.t === '¿ADN?' && x.pausa))
+  assert.ok(!l.crearGuion({ nombre: 'Bio' }, t, [], true).some((x) => /unidad/.test(x.t)))
+  assert.deepEqual(l.crearGuion({ nombre: 'Bio' }, { nombre: 'x', apuntes: '' }), [])
+  assert.deepEqual(l.leerGuion('Claro:\n**A:** Hola\nsigue\nB: Adiós'), [{ v: 'A', t: 'Hola sigue' }, { v: 'B', t: 'Adiós' }])
+  const largo = 'palabra '.repeat(100).trim()
+  assert.ok(l.partirFrases(largo).every((x) => x.length <= 220)); assert.equal(l.partirFrases(largo).join(' '), largo)
+  assert.deepEqual(l.partirFrases('Mide 3.5 cm. ¿Sí? Vale'), ['Mide 3.5 cm.', '¿Sí?', 'Vale'])
+})
+test('nube: el guion del podcast va y vuelve en su propio documento', () => {
+  const a = asig(2, 9); a.temas[0].guion = 'A: uno\nB: dos'
+  const m = l.aplanar({ ...l.VACIO, asignaturas: [a] })
+  assert.equal([...m.values()].find((x) => x.clase === 'g').texto, 'A: uno\nB: dos'); assert.ok(!JSON.stringify(m.get('a_a')).includes('uno'))
+  assert.equal(l.juntar(m).asignaturas[0].temas[0].guion, 'A: uno\nB: dos')
+})

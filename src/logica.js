@@ -140,7 +140,7 @@ export function validar(d, hoy = hoyISO()) {
   if (!d || typeof d !== 'object' || d.version !== 1 || !Array.isArray(d.asignaturas)) throw new Error('El archivo no es una copia de Fokus.')
   const asignaturas = lista(d.asignaturas).filter((a) => txt(a.id) && txt(a.nombre) && esFecha(a.examen)).map((a) => ({
     id: a.id, creado: num(a.creado, 0), nombre: a.nombre, examen: a.examen,
-    temas: lista(a.temas).filter((t) => txt(t.id) && txt(t.nombre)).map((t) => ({ id: t.id, nombre: t.nombre, apuntes: txt(t.apuntes), visto: esFecha(t.visto) ? t.visto : null })),
+    temas: lista(a.temas).filter((t) => txt(t.id) && txt(t.nombre)).map((t) => ({ id: t.id, nombre: t.nombre, apuntes: txt(t.apuntes), visto: esFecha(t.visto) ? t.visto : null, ...(txt(t.guion) && { guion: t.guion }) })),
   }))
   const temas = new Map(asignaturas.map((a) => [a.id, new Set(a.temas.map((t) => t.id))]))
   const suyo = (x) => txt(x.id) && temas.get(x.aid)?.has(x.tid)
@@ -160,8 +160,9 @@ export function aplanar(datos) {
   const d = validar(datos), m = new Map()
   const pon = (clase, id, x) => m.set(encodeURIComponent(`${clase}_${id}`), { ...x, clase })
   for (const a of d.asignaturas) {
-    pon('a', a.id, { ...a, temas: a.temas.map(({ apuntes, ...t }) => t) })
+    pon('a', a.id, { ...a, temas: a.temas.map(({ apuntes, guion, ...t }) => t) })
     for (const t of a.temas) if (t.apuntes) pon('n', t.id, { id: t.id, texto: t.apuntes })
+    for (const t of a.temas) if (t.guion) pon('g', t.id, { id: t.id, texto: t.guion })
   }
   for (const t of d.tarjetas) pon('t', t.id, t)
   for (const q of d.preguntas) pon('q', q.id, q)
@@ -174,10 +175,10 @@ export function aplanar(datos) {
 }
 export function juntar(docs) {
   const de = (clase) => [...docs.values()].filter((x) => x.clase === clase).sort((x, y) => (x.creado ?? 0) - (y.creado ?? 0) || (x.fecha ?? '').localeCompare(y.fecha ?? '') || String(x.id).localeCompare(String(y.id)))
-  const notas = new Map(de('n').map((n) => [n.id, n.texto]))
+  const notas = new Map(de('n').map((n) => [n.id, n.texto])), guiones = new Map(de('g').map((n) => [n.id, n.texto]))
   return validar({
     version: 1,
-    asignaturas: de('a').map((a) => ({ ...a, temas: lista(a.temas).map((t) => ({ ...t, apuntes: notas.get(t.id) ?? '' })) })),
+    asignaturas: de('a').map((a) => ({ ...a, temas: lista(a.temas).map((t) => ({ ...t, apuntes: notas.get(t.id) ?? '', guion: guiones.get(t.id) })) })),
     tarjetas: de('t'), preguntas: de('q'), simulacros: de('s'),
     dias: Object.fromEntries(de('d').filter((x) => x.activo).map((x) => [x.id, true])),
     hechas: Object.fromEntries(de('d').flatMap((x) => (Array.isArray(x.hechas) ? x.hechas : [])).map((h) => [h, true])),
@@ -227,3 +228,69 @@ export function textoDePaginas(paginas) {
   }
   return salida.join('\n')
 }
+
+// ---------- Podcast: un guion a dos voces a partir de los apuntes ----------
+// Cada línea del guion es { v: 'A' | 'B', t: texto, pausa?: segundos para pensar }.
+export function partirFrases(texto, max = 220) {
+  const trozos = texto.replace(/\s+/g, ' ').trim().match(/.+?(?:[.!?…]+(?=\s|$)|$)/g) ?? []
+  // Las voces de algunos navegadores se cortan con textos largos: se parte por comas o espacios.
+  return trozos.flatMap((f) => {
+    const r = []
+    let s = f.trim()
+    while (s.length > max) {
+      const c = Math.max(s.lastIndexOf(', ', max), s.lastIndexOf('; ', max)), e = s.lastIndexOf(' ', max)
+      const corte = c > max / 2 ? c + 1 : e > 0 ? e : max
+      r.push(s.slice(0, corte).trim()); s = s.slice(corte).trim()
+    }
+    return s ? [...r, s] : r
+  })
+}
+const punto = (s) => { const t = /^\p{Ll}{2}/u.test(s) ? s[0].toUpperCase() + s.slice(1) : s; return /[.!?…:]$/.test(t) ? t : `${t}.` }
+const PASO = [(x) => `Vamos con esto: ${x}.`, (x) => `Pasamos a otro punto: ${x}.`, (x) => `Siguiente apartado: ${x}.`]
+const PIDE = [(x) => `Explícame esto: ${x}.`, (x) => `¿Y qué me dices de esto? ${x}.`, (x) => `Otro concepto: ${x}.`, (x) => `Apunta este: ${x}.`]
+
+export function crearGuion(asignatura, tema, tarjetas = [], corto = false) {
+  const cuerpo = []
+  let paso = 0, pide = 0, prosa = [], turno = 0
+  const di = (v, t, pausa) => cuerpo.push(pausa ? { v, t, pausa } : { v, t })
+  const suelta = () => {
+    const f = partirFrases(prosa.join(' '))
+    for (let i = 0; i < f.length; i += 3) di(turno++ % 2 ? 'A' : 'B', f.slice(i, i + 3).join(' '))
+    prosa = []
+  }
+  for (const cruda of tema.apuntes.split('\n')) {
+    const l = cruda.replace(/\*\*|__|`/g, '').trim()
+    if (!l) { suelta(); continue }
+    const titulo = l.match(/^#+\s*(.+)$/), limpia = l.replace(/^(?:[-*•]|\d+[.)])\s+/, '')
+    const def = limpia.match(/^([^#:|]{2,90}?)\s*:\s+(\S.{2,})$/)
+    if (titulo) { suelta(); di('A', PASO[paso++ % PASO.length](titulo[1].replace(/[.:]+$/, ''))) }
+    else if (def) { suelta(); di('A', PIDE[pide++ % PIDE.length](def[1])); di('B', punto(def[2])) }
+    else if (!corto) prosa.push(punto(limpia))
+  }
+  suelta()
+  const orden = [...tarjetas].sort((x, y) => (y.fallos ?? 0) - (x.fallos ?? 0))
+  // Sin apuntes, el episodio es una ronda con todas las tarjetas.
+  const examen = cuerpo.length ? orden.slice(0, 5) : orden
+  if (!cuerpo.length && !examen.length) return []
+  const guion = [{ v: 'A', t: `Hola. Hoy toca ${asignatura.nombre}: ${punto(tema.nombre)}` }]
+  if (cuerpo.length) guion.push({ v: 'B', t: examen.length ? 'Empezamos por lo importante y, al final, unas preguntas para ver qué se te ha quedado.' : 'Vamos a repasar lo importante.' }, ...cuerpo)
+  if (examen.length) {
+    guion.push({ v: 'A', t: 'Ahora te toca a ti. Yo pregunto, tú piensas la respuesta y después la oyes.' })
+    for (const c of examen) guion.push({ v: 'A', t: punto(c.frente), pausa: 4 }, { v: 'B', t: punto(c.dorso) })
+  }
+  guion.push({ v: 'B', t: 'Y hasta aquí este tema. Si algo no te ha sonado, vuelve a escucharlo mañana.' })
+  return guion
+}
+
+// Guion escrito por una IA o a mano: líneas «A: …» y «B: …».
+export function leerGuion(texto) {
+  const r = []
+  for (const cruda of texto.split('\n')) {
+    const l = cruda.replace(/\*\*|__|`/g, '').trim(), m = l.match(/^([AB])\s*[:.-]\s*(.+)$/i)
+    if (m) r.push({ v: m[1].toUpperCase(), t: m[2].trim() })
+    else if (l && r.length) r.at(-1).t += ` ${l}`
+  }
+  return r
+}
+// Minutos aproximados a velocidad normal.
+export const minutos = (guion) => Math.max(1, Math.round(guion.reduce((s, l) => s + l.t.split(/\s+/).length / 150 + (l.pausa ?? 0) / 60, 0)))

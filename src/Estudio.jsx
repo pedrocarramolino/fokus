@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cambiar, reemplazar, useDatos, useHoy } from './datos.js'
 import Cuenta, { EstadoNube } from './Cuenta.jsx'
 import { VACIO, calendario, esFecha, faltan, hoyISO, leerMaterial, marca, nuevaTarjeta, nuevoId, pendientes, racha, ramas, sumar, tarjetasDeApuntes, validar } from './logica.js'
+import Podcast from './Podcast.jsx'
 import { Repaso, Test } from './Sesion.jsx'
 import Subir, { MAX_APUNTES } from './Subir.jsx'
 import { Ficha, Icono, Logo } from './ui.jsx'
@@ -24,6 +25,7 @@ export default function Estudio({ ruta }) {
   else if (a && vista === 'tema' && a.temas.some((t) => t.id === tid)) pagina = <Tema key={tid} a={a} t={a.temas.find((t) => t.id === tid)} datos={datos} hoy={hoy} />
   else if (a && vista === 'repaso') pagina = <Repaso key={clave} a={a} tid={tid} />
   else if (a && (vista === 'test' || vista === 'simulacro')) pagina = <Test key={clave} a={a} tid={tid} simulacro={vista === 'simulacro'} />
+  else if (a && vista === 'podcast') pagina = <Podcast key={clave} a={a} tid={tid} />
   else pagina = <Hoy datos={datos} hoy={hoy} />
   return (
     <div className="app">
@@ -165,6 +167,7 @@ function Asignatura({ a, datos, hoy }) {
         <a href={`#/repaso/${a.id}`}><Ficha n="flashcards" /><b>Repasar</b><small>{toca ? `${plural(toca, 'tarjeta', 'tarjetas')} para hoy` : 'Al día'}</small></a>
         <a href={`#/test/${a.id}`}><Ficha n="test" /><b>Test</b><small>De todo el temario</small></a>
         <a href={`#/simulacro/${a.id}`}><Ficha n="simulacro" /><b>Simulacro</b><small>{notas.length ? `Última nota: ${notas.at(-1).nota.toLocaleString('es-ES')}` : 'Con tiempo y nota'}</small></a>
+        <a href={`#/podcast/${a.id}`}><Ficha n="audio" /><b>Podcast</b><small>Tus temas, a dos voces</small></a>
       </div>
       <div className="pestanas deslizable" role="group" aria-label="Secciones">{PESTANAS.map((n) => <button key={n} aria-pressed={p === n} onClick={() => setP(n)}>{n}</button>)}</div>
       <div className="panel">
@@ -311,7 +314,7 @@ function Tema({ a, t, datos, hoy }) {
         <div className="acciones"><button className="boton chico" disabled={!t.apuntes.trim()} onClick={generar}>Crear tarjetas de los apuntes</button><Escuchar texto={t.apuntes} /></div>
         <p className="gris" role="status">{msg || 'Se guarda solo. Cada línea «término: definición» puede ser una tarjeta.'}</p>
       </div>
-      <div className="acciones suelto"><a className="boton chico claro" href={`#/repaso/${a.id}/${t.id}`}>Repasar este tema</a><a className="boton chico claro" href={`#/test/${a.id}/${t.id}`}>Test de este tema</a></div>
+      <div className="acciones suelto"><a className="boton chico claro" href={`#/repaso/${a.id}/${t.id}`}>Repasar este tema</a><a className="boton chico claro" href={`#/test/${a.id}/${t.id}`}>Test de este tema</a><a className="boton chico claro" href={`#/podcast/${a.id}/${t.id}`}>Podcast de este tema</a></div>
       <section className="panel"><h2>Tarjetas y preguntas</h2><Material a={a} tid={t.id} items={tarjetas} tipo="tarjetas" hoy={hoy} />
         {preguntas.length > 0 && <Lista preguntas={preguntas} />}</section>
       <Borrar que="tema" onBorrar={borrar} />
