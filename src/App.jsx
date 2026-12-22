@@ -78,29 +78,6 @@ const Bloque = ({ n, titulo, texto, ancho, children }) => (
   </Aparece>
 )
 
-function Precios() {
-  const [anual, setAnual] = useState(true)
-  return (
-    <section className="seccion" id="precios">
-      <Aparece className="titular"><h2>Empieza gratis, <em>amplía si te hace falta</em></h2>
-        <div className="pestanas" role="group" aria-label="Forma de pago"><button aria-pressed={!anual} onClick={() => setAnual(false)}>Mensual</button><button aria-pressed={anual} onClick={() => setAnual(true)}>Anual</button></div>
-      </Aparece>
-      <div className="planes">
-        {c.planes.map((p) => (
-          <article key={p.nombre} className={p.destacado ? 'destacado' : ''}>
-            <h3>{p.nombre}</h3><p>{p.texto}</p>
-            <p className="precio"><b>{anual ? p.anual : p.mes} €</b> al mes</p>
-            <small>{p.mes === 0 ? 'Sin tarjeta' : anual ? `${p.anual * 12} € en un pago al año` : 'Se cobra cada mes'}</small>
-            <a className={`boton ${p.destacado ? '' : 'claro'}`} href="#objetivo">Probar con mi examen</a>
-            <ul>{p.incluye.map((x) => <li key={x}><Icono n="check" t={18} />{x}</li>)}</ul>
-          </article>
-        ))}
-      </div>
-      {c.avisoPrecios && <p className="aviso">{c.avisoPrecios}</p>}
-    </section>
-  )
-}
-
 export default function App() {
   const [bajada, setBajada] = useState(false)
   const [lejos, setLejos] = useState(false)
@@ -154,7 +131,6 @@ export default function App() {
             <Bloque n="mapas" titulo="Mapas" texto="Cómo encaja todo, de un vistazo."><Mapa /></Bloque>
           </div>
         </section>
-        <Precios />
         <section className="seccion estrecha" id="preguntas">
           <Aparece className="titular"><h2>Lo que <em>suelen preguntar</em></h2></Aparece>
           {c.preguntas.map(([q, a]) => <details key={q}><summary>{q}<Icono n="mas" /></summary><p>{a}</p></details>)}

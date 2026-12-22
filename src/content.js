@@ -2,7 +2,6 @@
 export const nav = [
   ['Cómo funciona', '#como-funciona'],
   ['Herramientas', '#herramientas'],
-  ['Precios', '#precios'],
   ['Preguntas', '#preguntas'],
 ]
 
@@ -33,18 +32,10 @@ export const salidas = [
   ['Repasos a tiempo', 'Lo que fallas vuelve antes de olvidarlo.'],
 ]
 
-// PRECIOS DE EJEMPLO: confírmalos y quita `avisoPrecios` antes de publicar.
-export const avisoPrecios = 'Precios de ejemplo, pendientes de confirmar.'
-export const planes = [
-  { nombre: 'Básico', mes: 0, anual: 0, texto: 'Para probar con una asignatura.', incluye: ['1 asignatura', 'Tests y flashcards', 'Plan de estudio'] },
-  { nombre: 'Curso', mes: 8, anual: 5, texto: 'Para llevar el curso al día.', incluye: ['6 asignaturas', 'Todas las herramientas', 'Corrección de respuestas', 'Repasos programados'], destacado: true },
-  { nombre: 'Intensivo', mes: 14, anual: 9, texto: 'Para oposiciones y exámenes grandes.', incluye: ['Asignaturas sin límite', 'Simulacros cronometrados', 'Audio de tus apuntes', 'Estadísticas por tema'] },
-]
-
 export const preguntas = [
   ['¿Para qué estudios sirve?', 'Para cualquiera que tenga temario y fecha: bachillerato, universidad, oposiciones o un certificado.'],
   ['¿Necesito subir mis apuntes?', 'No es obligatorio. Puedes empezar solo con el nombre de la asignatura y añadir tu material después.'],
   ['¿Y si el examen es mañana?', 'El plan se ajusta al tiempo que queda. Con un día, se centra en lo esencial y en un test corto para ver qué falla.'],
   ['¿Qué pasa si me salto un día?', 'El plan reparte lo pendiente entre los días que quedan. No tienes que rehacerlo tú.'],
-  ['¿Puedo probarlo gratis?', 'Sí. El plan Básico incluye una asignatura y no pide tarjeta.'],
+  ['¿Hay algo de pago?', 'No. Todo es gratis y está abierto: sin planes, sin tarjeta y sin límites de asignaturas.'],
 ]
