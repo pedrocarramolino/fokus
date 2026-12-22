@@ -200,3 +200,30 @@ export function fundir(base, local, remoto) {
   }
   return m
 }
+
+// ---------- Texto sacado de un PDF ----------
+// paginas: una lista por página de { t: texto, alto: tamaño de letra }.
+// Marca los títulos con #, junta las frases partidas y quita números de página y cabeceras repetidas.
+export function textoDePaginas(paginas) {
+  const sinNumeros = (l) => l.t.replace(/\d+/g, '').trim().toLowerCase()
+  const pesos = {}, veces = {}
+  for (const p of paginas) {
+    for (const l of p) { const a = Math.round(l.alto * 2) / 2; pesos[a] = (pesos[a] ?? 0) + l.t.length }
+    for (const k of new Set([p[0], p.at(-1)].filter(Boolean).map(sinNumeros))) veces[k] = (veces[k] ?? 0) + 1
+  }
+  const base = Number(Object.entries(pesos).sort((x, y) => y[1] - x[1])[0]?.[0] ?? 0)
+  const salida = []
+  for (const p of paginas) {
+    p.forEach((l, i) => {
+      const t = l.t.replace(/\s+/g, ' ').trim(), borde = i === 0 || i === p.length - 1
+      if (!t || (borde && /^[-–\s]*(p[aá]g(ina|\.)?\s*)?\d+(\s*(de|\/)\s*\d+)?[-–\s]*$/i.test(t))) return
+      if (borde && l.alto <= base * 1.15 && paginas.length > 3 && veces[sinNumeros(l)] > paginas.length / 2) return
+      if (base && l.alto > base * 1.15 && t.length < 100 && !/^[-•*]/.test(t)) return salida.push(`# ${t}`)
+      const antes = salida.at(-1)
+      if (antes && !antes.startsWith('#') && /^\p{Ll}/u.test(t) && !/[.!?]$/.test(antes)) {
+        salida[salida.length - 1] = /\p{L}-$/u.test(antes) ? antes.slice(0, -1) + t : `${antes} ${t}`
+      } else salida.push(t.replace(/^[•▪●◦·]\s*/, '- '))
+    })
+  }
+  return salida.join('\n')
+}

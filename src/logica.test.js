@@ -1,3 +1,4 @@
+import { textoDePaginas } from './logica.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as l from './logica.js'
@@ -104,4 +105,15 @@ test('nube: dos dispositivos cambian cosas distintas y se conserva todo', () => 
   const r = l.fundir(base, aqui, alli)
   assert.equal(r.get('t_1').fallos, 4); assert.equal(r.get('t_3').fallos, 7); assert.ok(r.has('t_9')); assert.ok(!r.has('t_2'))
   assert.deepEqual(l.diferencias(alli, r).map(([k, v]) => [k, v === null]).sort(), [['t_1', false], ['t_2', true]])
+})
+
+test('texto de PDF: títulos, frases partidas, cabeceras y números de página', () => {
+  const l = (t, alto = 10) => ({ t, alto })
+  const p = (n, ...x) => [l('Biología 2.º'), ...x, l(`Página ${n} de 4`)]
+  const t = textoDePaginas([
+    p(1, l('La membrana', 16), l('Ósmosis: paso de agua por una mem-'), l('brana que separa dos medios.'), l('• Difusión: paso de solutos')),
+    p(2, l('El ADN está en el núcleo.')), p(3, l('En 1953 se'), l('describió la doble hélice.')), p(4, l('Fin.')),
+  ])
+  assert.equal(t, '# La membrana\nÓsmosis: paso de agua por una membrana que separa dos medios.\n- Difusión: paso de solutos\nEl ADN está en el núcleo.\nEn 1953 se describió la doble hélice.\nFin.')
+  assert.equal(textoDePaginas([]), '')
 })

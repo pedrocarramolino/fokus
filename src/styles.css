@@ -121,3 +121,4 @@ footer{margin-top:70px;padding:110px 28px 40px;border-radius:52px 52px 0 0;backg
 @media(max-width:640px){a.nube:not(.aviso-nube){font-size:0;gap:0;padding:0 6px}}
 .ancho-si{white-space:pre}
 @media(max-width:640px){.ancho-si{display:none}}
+.subir{display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}.subir [role=status]:empty{display:none}.quieto{opacity:.55}.quieto input{cursor:default}

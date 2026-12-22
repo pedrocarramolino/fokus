@@ -3,6 +3,7 @@ import { cambiar, reemplazar, useDatos, useHoy } from './datos.js'
 import Cuenta, { EstadoNube } from './Cuenta.jsx'
 import { VACIO, calendario, esFecha, faltan, hoyISO, leerMaterial, marca, nuevaTarjeta, nuevoId, pendientes, racha, ramas, sumar, tarjetasDeApuntes, validar } from './logica.js'
 import { Repaso, Test } from './Sesion.jsx'
+import Subir, { MAX_APUNTES } from './Subir.jsx'
 import { Ficha, Icono, Logo } from './ui.jsx'
 
 const fecha = (iso, op = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(`${iso}T12:00`).toLocaleDateString('es-ES', op)
@@ -91,16 +92,19 @@ function Hoy({ datos, hoy }) {
 
 // ---------- Crear y editar ----------
 const separarTemas = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean)
-const temaNuevo = (nombre) => ({ id: nuevoId(), nombre, apuntes: '', visto: null })
+const temaNuevo = (nombre, apuntes = '') => ({ id: nuevoId(), nombre, apuntes, visto: null })
+const CORTADO = 'es muy largo y solo ha entrado una parte. Divídelo en varios temas.'
 
 function Nueva({ hoy }) {
   const [error, setError] = useState('')
+  const [subidos, setSubidos] = useState([])
+  const [ocupado, setOcupado] = useState(false)
   const crear = (e) => {
     e.preventDefault()
     const f = new FormData(e.target), nombre = f.get('nombre').trim(), examen = f.get('examen')
     if (!nombre) return setError('Escribe el nombre de la asignatura.')
     if (!esFecha(examen) || examen < hoy) return setError('Elige una fecha de examen a partir de hoy.')
-    const a = { id: nuevoId(), creado: marca(), nombre, examen, temas: separarTemas(f.get('temas')).map(temaNuevo) }
+    const a = { id: nuevoId(), creado: marca(), nombre, examen, temas: [...separarTemas(f.get('temas')).map((n) => temaNuevo(n)), ...subidos] }
     cambiar((d) => { d.asignaturas.push(a) })
     ir(`#/asignatura/${a.id}`)
   }
@@ -110,8 +114,10 @@ function Nueva({ hoy }) {
       <label>Nombre<input name="nombre" maxLength={80} autoFocus autoComplete="off" /></label>
       <label>Fecha del examen<input name="examen" type="date" min={hoy} defaultValue={sumar(hoy, 14)} /></label>
       <label>Temas, uno por línea<textarea name="temas" rows="7" placeholder={'La célula\nEl metabolismo\nGenética'} /></label>
+      <Subir onOcupado={setOcupado} onTexto={(nombre, texto) => { setSubidos((l) => [...l, temaNuevo(nombre, texto.slice(0, MAX_APUNTES))]); return texto.length > MAX_APUNTES ? CORTADO : '' }}>Subir apuntes</Subir>
+      {subidos.length > 0 && <div><p className="gris">Cada archivo será un tema:</p><ul className="material">{subidos.map((t) => <li key={t.id}><div><b>{t.nombre}</b></div><button type="button" className="icono" aria-label={`Quitar: ${t.nombre}`} onClick={() => setSubidos((l) => l.filter((x) => x.id !== t.id))}><Icono n="cerrar" t={18} /></button></li>)}</ul></div>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="acciones"><button className="boton">Crear plan</button><a className="boton claro" href="#/hoy">Cancelar</a></div>
+      <div className="acciones"><button className="boton" disabled={ocupado}>Crear plan</button><a className="boton claro" href="#/hoy">Cancelar</a></div>
     </form>
   )
 }
@@ -174,7 +180,7 @@ function Asignatura({ a, datos, hoy }) {
 
 function Temas({ a, tarjetas, preguntas, mia }) {
   const [texto, setTexto] = useState('')
-  const anadir = (e) => { e.preventDefault(); const n = separarTemas(texto); if (n.length) cambiar((d) => { mia(d).temas.push(...n.map(temaNuevo)) }); setTexto('') }
+  const anadir = (e) => { e.preventDefault(); const n = separarTemas(texto); if (n.length) cambiar((d) => { mia(d).temas.push(...n.map((x) => temaNuevo(x))) }); setTexto('') }
   return (
     <>
       <ul className="filas">{a.temas.map((t) => {
@@ -182,6 +188,8 @@ function Temas({ a, tarjetas, preguntas, mia }) {
         return <li key={t.id}><a href={`#/tema/${a.id}/${t.id}`}><span className={`punto ${t.visto ? 'si' : ''}`}>{t.visto && <Icono n="check" t={14} />}</span><b>{t.nombre}</b><small>{t.visto ? 'Visto' : 'Por ver'} · {plural(n, 'tarjeta', 'tarjetas')} · {plural(q, 'pregunta', 'preguntas')}</small></a></li>
       })}</ul>
       <form className="formulario anadir" onSubmit={anadir}><label>Añadir temas, uno por línea<textarea rows="2" value={texto} onChange={(e) => setTexto(e.target.value)} /></label><button className="boton chico" disabled={!texto.trim()}>Añadir</button></form>
+      <div className="anadir"><p>O sube tus apuntes y cada archivo será un tema.</p>
+        <Subir onTexto={(nombre, t) => { cambiar((d) => { mia(d)?.temas.push(temaNuevo(nombre, t.slice(0, MAX_APUNTES))) }); return t.length > MAX_APUNTES ? CORTADO : '' }}>Subir archivos</Subir></div>
     </>
   )
 }
@@ -278,6 +286,15 @@ function Tema({ a, t, datos, hoy }) {
     if (n.length) cambiar((d) => { d.tarjetas.push(...n.map((x) => nuevaTarjeta(a.id, t.id, x.frente, x.dorso, hoy))) })
     setMsg(n.length ? `${plural(n.length, 'tarjeta creada', 'tarjetas creadas')}.` : 'No hay tarjetas nuevas que sacar. Escribe líneas como «Ósmosis: paso de agua por una membrana».')
   }
+  const subido = (_, texto) => {
+    let cortado = false
+    cambiar((d) => {
+      const x = mio(d), todo = [x.apuntes.trim(), texto].filter(Boolean).join('\n\n')
+      cortado = todo.length > MAX_APUNTES
+      x.apuntes = todo.slice(0, MAX_APUNTES)
+    })
+    return cortado ? CORTADO : ''
+  }
   const visto = () => cambiar((d) => { const x = mio(d); x.visto = x.visto ? null : hoy; if (x.visto) d.dias[hoy] = true })
   const borrar = () => {
     cambiar((d) => { const s = d.asignaturas.find((x) => x.id === a.id); s.temas = s.temas.filter((x) => x.id !== t.id); for (const k of ['tarjetas', 'preguntas']) d[k] = d[k].filter((x) => x.tid !== t.id) })
@@ -289,7 +306,8 @@ function Tema({ a, t, datos, hoy }) {
       <div className="cabeza"><h1><label className="oculto" htmlFor="tema">Nombre del tema</label><input id="tema" className="titulo" value={nombre} maxLength={120} onChange={(e) => { setNombre(e.target.value); const v = e.target.value.trim(); if (v) cambiar((d) => { mio(d).nombre = v }) }} onBlur={() => setNombre(t.nombre)} /></h1>
         <button className={`boton chico ${t.visto ? 'claro' : ''}`} onClick={visto}>{t.visto ? 'Marcar como por ver' : 'Ya lo he estudiado'}</button></div>
       <div className="panel formulario">
-        <label>Apuntes<textarea className="apuntes" rows="14" maxLength={300000} value={t.apuntes} placeholder={'# La membrana\nPega aquí tus apuntes.\n- Ósmosis: paso de agua por una membrana'} onChange={(e) => { const v = e.target.value; cambiar((d) => { mio(d).apuntes = v }) }} /></label>
+        <label>Apuntes<textarea className="apuntes" rows="14" maxLength={MAX_APUNTES} value={t.apuntes} placeholder={'# La membrana\nPega aquí tus apuntes.\n- Ósmosis: paso de agua por una membrana'} onChange={(e) => { const v = e.target.value; cambiar((d) => { mio(d).apuntes = v }) }} /></label>
+        <Subir onTexto={subido}>Subir archivos</Subir>
         <div className="acciones"><button className="boton chico" disabled={!t.apuntes.trim()} onClick={generar}>Crear tarjetas de los apuntes</button><Escuchar texto={t.apuntes} /></div>
         <p className="gris" role="status">{msg || 'Se guarda solo. Cada línea «término: definición» puede ser una tarjeta.'}</p>
       </div>

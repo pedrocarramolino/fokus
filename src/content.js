@@ -23,7 +23,7 @@ export const nombres = { test: 'Tests', flashcards: 'Flashcards', vf: 'Verdadero
 export const entradas = [
   ['Qué estudias', 'Biología celular'],
   ['Cuándo es', '12 de junio'],
-  ['Qué material tienes', 'Tus apuntes pegados'],
+  ['Qué material tienes', 'Tus apuntes en PDF'],
   ['Qué vas fallando', 'El tema 4, casi entero'],
 ]
 export const salidas = [
@@ -34,9 +34,9 @@ export const salidas = [
 
 export const preguntas = [
   ['¿Para qué estudios sirve?', 'Para cualquiera que tenga temario y fecha: bachillerato, universidad, oposiciones o un certificado.'],
-  ['¿Necesito subir mis apuntes?', 'No es obligatorio. Puedes empezar con los nombres de los temas y pegar los apuntes después.'],
+  ['¿Necesito subir mis apuntes?', 'No es obligatorio. Puedes empezar con los nombres de los temas y añadir los apuntes después: pegados o desde un PDF, un Word, un PowerPoint o una foto.'],
   ['¿De dónde salen los tests y las tarjetas?', 'De lo que escribes. Cada línea «término: definición» de tus apuntes puede ser una tarjeta, y con las tarjetas se crean los tests. También puedes pegar preguntas hechas.'],
   ['¿Qué pasa si me salto un día?', 'El plan reparte lo pendiente entre los días que quedan. No tienes que rehacerlo.'],
-  ['¿Dónde se guardan mis datos?', 'Solo en este navegador, sin cuenta ni servidor. En Ajustes puedes descargar una copia y restaurarla en otro dispositivo.'],
+  ['¿Dónde se guardan mis datos?', 'En este navegador y, si entras con tu cuenta, también en la nube para verlos en todos tus dispositivos. De los archivos que subes se guarda el texto, no el original.'],
   ['¿Hay algo de pago?', 'No. Todo es gratis y está abierto.'],
 ]
