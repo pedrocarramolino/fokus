@@ -3,7 +3,7 @@ import * as c from './content.js'
 import { Abierta, Audio, Flashcard, Mapa, Test, VF } from './Demos.jsx'
 import Hero, { Buscador } from './Hero.jsx'
 import { cambiar, hayDatos } from './datos.js'
-import { hoyISO, nuevoId, sumar } from './logica.js'
+import { hoyISO, marca, nuevoId, sumar } from './logica.js'
 import { leerObjetivo } from './plan.js'
 import { Aparece, Ficha, Icono, Logo, sinMovimiento, useAvance } from './ui.jsx'
 
@@ -101,7 +101,7 @@ export default function Portada() {
     scrollTo({ top: 0, behavior: sinMovimiento() ? 'auto' : 'smooth' })
   }
   const empezar = () => {
-    const a = { id: nuevoId(), nombre: objetivo.materia, examen: sumar(hoyISO(), objetivo.dias), temas: [] }
+    const a = { id: nuevoId(), creado: marca(), nombre: objetivo.materia, examen: sumar(hoyISO(), objetivo.dias), temas: [] }
     cambiar((d) => { d.asignaturas.push(a) })
     location.hash = `#/asignatura/${a.id}`
   }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cambiar, reemplazar, useDatos, useHoy } from './datos.js'
-import { VACIO, calendario, esFecha, faltan, hoyISO, leerMaterial, nuevaTarjeta, nuevoId, pendientes, racha, ramas, sumar, tarjetasDeApuntes, validar } from './logica.js'
+import Cuenta, { EstadoNube } from './Cuenta.jsx'
+import { VACIO, calendario, esFecha, faltan, hoyISO, leerMaterial, marca, nuevaTarjeta, nuevoId, pendientes, racha, ramas, sumar, tarjetasDeApuntes, validar } from './logica.js'
 import { Repaso, Test } from './Sesion.jsx'
 import { Ficha, Icono, Logo } from './ui.jsx'
 
@@ -28,6 +29,7 @@ export default function Estudio({ ruta }) {
       <header className="tope">
         <Logo a="#/hoy" />
         <nav aria-label="Principal"><a href="#/hoy" aria-current={vista === 'hoy' ? 'page' : undefined}>Hoy</a><a href="#/ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}>Ajustes</a></nav>
+        <EstadoNube />
         <a className="boton chico" href="#/nueva">Nueva asignatura</a>
       </header>
       {aviso && <p className="alerta" role="alert">{aviso}</p>}
@@ -98,7 +100,7 @@ function Nueva({ hoy }) {
     const f = new FormData(e.target), nombre = f.get('nombre').trim(), examen = f.get('examen')
     if (!nombre) return setError('Escribe el nombre de la asignatura.')
     if (!esFecha(examen) || examen < hoy) return setError('Elige una fecha de examen a partir de hoy.')
-    const a = { id: nuevoId(), nombre, examen, temas: separarTemas(f.get('temas')).map(temaNuevo) }
+    const a = { id: nuevoId(), creado: marca(), nombre, examen, temas: separarTemas(f.get('temas')).map(temaNuevo) }
     cambiar((d) => { d.asignaturas.push(a) })
     ir(`#/asignatura/${a.id}`)
   }
@@ -237,7 +239,7 @@ function Importar({ a, tid, hoy }) {
     const m = leerMaterial(texto), total = m.tarjetas.length + m.preguntas.length
     if (total) cambiar((d) => {
       d.tarjetas.push(...m.tarjetas.map((x) => nuevaTarjeta(a.id, t.id, x.frente, x.dorso, hoy)))
-      d.preguntas.push(...m.preguntas.map((x) => ({ ...x, id: nuevoId(), aid: a.id, tid: t.id })))
+      d.preguntas.push(...m.preguntas.map((x) => ({ ...x, id: nuevoId(), creado: marca(), aid: a.id, tid: t.id })))
     })
     const malas = texto.split('\n').filter((_, i) => m.errores.includes(i + 1))
     setTexto(malas.join('\n'))
@@ -287,7 +289,7 @@ function Tema({ a, t, datos, hoy }) {
       <div className="cabeza"><h1><label className="oculto" htmlFor="tema">Nombre del tema</label><input id="tema" className="titulo" value={nombre} maxLength={120} onChange={(e) => { setNombre(e.target.value); const v = e.target.value.trim(); if (v) cambiar((d) => { mio(d).nombre = v }) }} onBlur={() => setNombre(t.nombre)} /></h1>
         <button className={`boton chico ${t.visto ? 'claro' : ''}`} onClick={visto}>{t.visto ? 'Marcar como por ver' : 'Ya lo he estudiado'}</button></div>
       <div className="panel formulario">
-        <label>Apuntes<textarea className="apuntes" rows="14" value={t.apuntes} placeholder={'# La membrana\nPega aquí tus apuntes.\n- Ósmosis: paso de agua por una membrana'} onChange={(e) => { const v = e.target.value; cambiar((d) => { mio(d).apuntes = v }) }} /></label>
+        <label>Apuntes<textarea className="apuntes" rows="14" maxLength={300000} value={t.apuntes} placeholder={'# La membrana\nPega aquí tus apuntes.\n- Ósmosis: paso de agua por una membrana'} onChange={(e) => { const v = e.target.value; cambiar((d) => { mio(d).apuntes = v }) }} /></label>
         <div className="acciones"><button className="boton chico" disabled={!t.apuntes.trim()} onClick={generar}>Crear tarjetas de los apuntes</button><Escuchar texto={t.apuntes} /></div>
         <p className="gris" role="status">{msg || 'Se guarda solo. Cada línea «término: definición» puede ser una tarjeta.'}</p>
       </div>
@@ -351,12 +353,13 @@ function Ajustes({ datos }) {
   return (
     <>
       <div className="cabeza"><h1>Ajustes</h1></div>
+      <Cuenta />
       <section className="panel formulario"><h2>Copia de seguridad</h2>
-        <p>Todo se guarda solo en este navegador. Si borras sus datos o cambias de dispositivo, lo necesitarás en un archivo.</p>
+        <p>Un archivo con todo lo tuyo, para guardarlo donde quieras.</p>
         <div className="acciones"><button className="boton chico" onClick={descargar}>Descargar copia</button><label className="boton chico claro archivo">Restaurar copia<input type="file" accept=".json,application/json" onChange={abrir} /></label></div>
         {copia && <div className="alerta"><p>La copia tiene {plural(copia.asignaturas.length, 'asignatura', 'asignaturas')} y {plural(copia.tarjetas.length, 'tarjeta', 'tarjetas')}. Sustituirá todo lo que tienes ahora.</p><div className="acciones"><button className="boton chico" onClick={() => { reemplazar(copia); setCopia(null); setMsg('Copia restaurada.') }}>Sustituir</button><button className="boton chico claro" onClick={() => setCopia(null)}>Cancelar</button></div></div>}
         <p role="status">{msg}</p></section>
-      <section className="panel formulario"><h2>Empezar de cero</h2><p>Borra todas las asignaturas, tarjetas y resultados de este navegador.</p><div><Borrar que="todo" onBorrar={() => { reemplazar(VACIO); ir('#/hoy') }} /></div></section>
+      <section className="panel formulario"><h2>Empezar de cero</h2><p>Borra todas las asignaturas, tarjetas y resultados. Si has entrado con tu cuenta, también en la nube.</p><div><Borrar que="todo" onBorrar={() => { reemplazar(VACIO); ir('#/hoy') }} /></div></section>
       <p><a className="subrayado" href="#inicio">Ver la portada</a></p>
     </>
   )

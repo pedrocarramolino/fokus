@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { cambiar, hecho, useDatos } from './datos.js'
-import { calificar, crearTest, hoyISO, mezclar, pendientes } from './logica.js'
+import { calificar, crearTest, hoyISO, mezclar, nuevoId, pendientes } from './logica.js'
 import { Icono } from './ui.jsx'
 
 const Volver = ({ a, tid }) => <a className="volver" href={tid ? `#/tema/${a.id}/${tid}` : `#/asignatura/${a.id}`}>← {tid ? a.temas.find((t) => t.id === tid)?.nombre ?? a.nombre : a.nombre}</a>
@@ -77,7 +77,7 @@ export function Test({ a, tid, simulacro }) {
       hecho(d, a.id, simulacro ? 'simulacro' : 'test')
       // Lo fallado que viene de una tarjeta vuelve a tocar hoy.
       qs.forEach((q) => { if (q.cid && !bien(q, r[q.clave])) { const k = d.tarjetas.findIndex((t) => t.id === q.cid); if (k >= 0) d.tarjetas[k] = calificar(d.tarjetas[k], 0, hoyISO(), a.examen) } })
-      if (simulacro) d.simulacros.push({ aid: a.id, fecha: hoyISO(), nota: Math.round((qs.filter((q) => bien(q, r[q.clave])).length / qs.length) * 100) / 10 })
+      if (simulacro) d.simulacros.push({ id: nuevoId(), aid: a.id, fecha: hoyISO(), nota: Math.round((qs.filter((q) => bien(q, r[q.clave])).length / qs.length) * 100) / 10 })
     })
   }
   useEffect(() => {

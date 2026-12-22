@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as l from './logica.js'
 
 const HOY = '2027-01-30'
-const asig = (n, dias, visto = []) => ({ id: 'a', nombre: 'X', examen: l.sumar(HOY, dias), temas: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, nombre: `T${i}`, apuntes: '', visto: visto[i] ?? null })) })
+const asig = (n, dias, visto = []) => ({ id: 'a', creado: 1, nombre: 'X', examen: l.sumar(HOY, dias), temas: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, nombre: `T${i}`, apuntes: '', visto: visto[i] ?? null })) })
 const carta = (id, extra = {}) => ({ ...l.nuevaTarjeta('a', 't0', `P${id}`, `R${id}`, HOY), id, ...extra })
 
 test('fechas: cambio de mes, año, bisiesto y horario de verano', () => {
@@ -83,4 +83,25 @@ test('copia: conserva lo válido, limpia lo roto y rechaza otros archivos', () =
   const rota = l.validar({ version: 1, asignaturas: [asig(1, 5), { id: 'z' }, null], tarjetas: [carta('1', { proxima: 'x' }), carta('2', { aid: 'no' })], preguntas: 'no' }, HOY)
   assert.equal(rota.asignaturas.length, 1); assert.equal(rota.tarjetas.length, 1); assert.equal(rota.tarjetas[0].proxima, HOY)
   for (const x of [null, [], {}, { version: 2, asignaturas: [] }]) assert.throws(() => l.validar(x))
+})
+
+test('nube: partir y juntar no pierde nada', () => {
+  const a = asig(3, 9); a.temas[1].apuntes = 'Hola\n- x: y'
+  const d = { ...l.VACIO, asignaturas: [a], tarjetas: [carta('1'), carta('2')], preguntas: [{ id: 'q/1', creado: 5, aid: 'a', tid: 't0', tipo: 'vf', enunciado: 'e', explicacion: '', verdadero: true }], hechas: { [`${HOY}|a|test`]: true }, dias: { [HOY]: true, '2027-01-01': true }, simulacros: [{ id: 's', aid: 'a', fecha: HOY, nota: 5 }] }
+  const docs = l.aplanar(d)
+  assert.deepEqual(l.juntar(docs), d)
+  assert.ok([...docs.keys()].every((k) => !k.includes('/')))
+  // Firestore devuelve los campos en otro orden: no debe contar como cambio.
+  const vuelta = new Map([...docs].map(([k, v]) => [k, Object.fromEntries(Object.entries(v).reverse())]))
+  assert.deepEqual(l.diferencias(docs, l.aplanar(l.juntar(vuelta))), [])
+})
+
+test('nube: dos dispositivos cambian cosas distintas y se conserva todo', () => {
+  const base = l.aplanar({ ...l.VACIO, asignaturas: [asig(2, 9)], tarjetas: [carta('1'), carta('2'), carta('3')] })
+  const aqui = new Map(base), alli = new Map(base)
+  aqui.set('t_1', { ...base.get('t_1'), fallos: 4 }); aqui.delete('t_2')
+  alli.set('t_3', { ...base.get('t_3'), fallos: 7 }); alli.set('t_9', { ...base.get('t_1'), id: '9' })
+  const r = l.fundir(base, aqui, alli)
+  assert.equal(r.get('t_1').fallos, 4); assert.equal(r.get('t_3').fallos, 7); assert.ok(r.has('t_9')); assert.ok(!r.has('t_2'))
+  assert.deepEqual(l.diferencias(alli, r).map(([k, v]) => [k, v === null]).sort(), [['t_1', false], ['t_2', true]])
 })

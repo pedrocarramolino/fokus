@@ -20,19 +20,28 @@ let actual = { datos: leer(), aviso }
 const oyentes = new Set()
 const emitir = () => oyentes.forEach((f) => f())
 
+// La nube escucha aquí los cambios hechos en este dispositivo.
+let alCambiar = () => {}
+export const escucharCambios = (f) => { alCambiar = f }
+export const datosActuales = () => actual.datos
+
 export function cambiar(fn) {
   const datos = structuredClone(actual.datos)
   fn(datos)
   reemplazar(datos)
 }
 export function reemplazar(datos) {
+  guardar(datos)
+  alCambiar()
+}
+export function guardar(datos) {
   let a = ''
   try { localStorage.setItem(CLAVE, JSON.stringify(datos)) } catch { a = 'No se ha podido guardar el último cambio. Descarga una copia desde Ajustes.' }
   actual = { datos, aviso: a }
   emitir()
 }
 // Otra pestaña ha guardado: se adopta lo suyo para no pisarlo.
-addEventListener('storage', (e) => { if (e.key === CLAVE) { actual = { datos: leer(), aviso: '' }; emitir() } })
+addEventListener('storage', (e) => { if (e.key === CLAVE) { actual = { datos: leer(), aviso: '' }; emitir(); alCambiar() } })
 
 export const useDatos = () => useSyncExternalStore((f) => { oyentes.add(f); return () => oyentes.delete(f) }, () => actual)
 export const hayDatos = () => actual.datos.asignaturas.length > 0
