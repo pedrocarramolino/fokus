@@ -23,8 +23,8 @@ export const nombres = { test: 'Tests', flashcards: 'Flashcards', vf: 'Verdadero
 export const entradas = [
   ['Qué estudias', 'Biología celular'],
   ['Cuándo es', '12 de junio'],
-  ['Qué material tienes', 'Apuntes y diapositivas'],
-  ['Qué te cuesta', '«El tema 4, entero»'],
+  ['Qué material tienes', 'Tus apuntes pegados'],
+  ['Qué vas fallando', 'El tema 4, casi entero'],
 ]
 export const salidas = [
   ['Un plan día a día', 'Sabes qué toca hoy y cuánto falta.'],
@@ -34,8 +34,9 @@ export const salidas = [
 
 export const preguntas = [
   ['¿Para qué estudios sirve?', 'Para cualquiera que tenga temario y fecha: bachillerato, universidad, oposiciones o un certificado.'],
-  ['¿Necesito subir mis apuntes?', 'No es obligatorio. Puedes empezar solo con el nombre de la asignatura y añadir tu material después.'],
-  ['¿Y si el examen es mañana?', 'El plan se ajusta al tiempo que queda. Con un día, se centra en lo esencial y en un test corto para ver qué falla.'],
-  ['¿Qué pasa si me salto un día?', 'El plan reparte lo pendiente entre los días que quedan. No tienes que rehacerlo tú.'],
-  ['¿Hay algo de pago?', 'No. Todo es gratis y está abierto: sin planes, sin tarjeta y sin límites de asignaturas.'],
+  ['¿Necesito subir mis apuntes?', 'No es obligatorio. Puedes empezar con los nombres de los temas y pegar los apuntes después.'],
+  ['¿De dónde salen los tests y las tarjetas?', 'De lo que escribes. Cada línea «término: definición» de tus apuntes puede ser una tarjeta, y con las tarjetas se crean los tests. También puedes pegar preguntas hechas.'],
+  ['¿Qué pasa si me salto un día?', 'El plan reparte lo pendiente entre los días que quedan. No tienes que rehacerlo.'],
+  ['¿Dónde se guardan mis datos?', 'Solo en este navegador, sin cuenta ni servidor. En Ajustes puedes descargar una copia y restaurarla en otro dispositivo.'],
+  ['¿Hay algo de pago?', 'No. Todo es gratis y está abierto.'],
 ]

@@ -1,0 +1,150 @@
+// Reglas de estudio, sin interfaz ni almacenamiento.
+// Las fechas son cadenas 'AAAA-MM-DD' en hora local.
+const dos = (n) => String(n).padStart(2, '0')
+export const aISO = (d) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`
+export const hoyISO = () => aISO(new Date())
+export const esFecha = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && sumar(s, 0) === s
+export function sumar(iso, dias) {
+  const [a, m, d] = iso.split('-').map(Number)
+  return aISO(new Date(a, m - 1, d + dias))
+}
+export const faltan = (desde, hasta) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5)
+export const nuevoId = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)
+
+// ---------- Tarjetas: repaso espaciado ----------
+export const nuevaTarjeta = (aid, tid, frente, dorso, hoy) => ({ id: nuevoId(), aid, tid, frente, dorso, intervalo: 0, facilidad: 2.3, proxima: hoy, fallos: 0, vistas: 0 })
+
+// nota: 0 no la sé · 1 difícil · 2 bien · 3 fácil
+export function calificar(t, nota, hoy, examen) {
+  const f = Math.min(3, Math.max(1.3, t.facilidad + [-0.2, -0.15, 0, 0.1][nota]))
+  const i = t.intervalo
+  let intervalo = [0, Math.max(1, Math.round(i * 1.2)), i === 0 ? 1 : i === 1 ? 3 : Math.round(i * f), i === 0 ? 3 : Math.round(i * f * 1.3)][nota]
+  // Ningún repaso cae el día del examen ni después.
+  const quedan = examen ? faltan(hoy, examen) : 0
+  if (quedan > 0) intervalo = Math.min(intervalo, Math.max(nota ? 1 : 0, quedan - 1))
+  return { ...t, facilidad: f, intervalo, proxima: sumar(hoy, intervalo), vistas: t.vistas + 1, fallos: t.fallos + (nota === 0 ? 1 : 0) }
+}
+export const pendientes = (tarjetas, aid, hoy) => tarjetas.filter((t) => t.aid === aid && t.proxima <= hoy)
+
+// ---------- Plan: se recalcula cada día con lo que queda ----------
+export function calendario(a, tarjetas, hoy) {
+  const D = faltan(hoy, a.examen)
+  if (D < 0) return []
+  const repaso = (d, fecha) => {
+    const n = tarjetas.filter((t) => t.aid === a.id && (d === 0 ? t.proxima <= hoy : t.proxima === fecha)).length
+    return n ? [{ tipo: 'repaso', n }] : []
+  }
+  if (D === 0) return [{ fecha: hoy, tareas: [...repaso(0, hoy), { tipo: 'examen' }] }]
+  // Lo estudiado hoy cuenta como parte de hoy: marcar un tema no trae otro nuevo.
+  const porVer = [...a.temas.filter((t) => t.visto === hoy), ...a.temas.filter((t) => !t.visto)]
+  const simulacros = D >= 3 ? Math.max(1, Math.floor(D / 5)) : 0
+  const U = D - simulacros
+  const L = Math.min(porVer.length, Math.max(1, Math.ceil(U * 0.6)))
+  const dias = Array.from({ length: D }, (_, d) => ({ fecha: sumar(hoy, d), tareas: [] }))
+  porVer.forEach((t, i) => dias[Math.floor((i * L) / porVer.length)].tareas.push({ tipo: 'tema', tid: t.id }))
+  dias.forEach((dia, d) => {
+    dia.tareas.push(...repaso(d, dia.fecha))
+    if (!a.temas.length) return
+    if (d >= U && (d - U) % 2 === 0) dia.tareas.push({ tipo: 'simulacro' })
+    else if (d >= L) dia.tareas.push({ tipo: 'test', tid: a.temas[faltan(dia.fecha, a.examen) % a.temas.length].id })
+  })
+  dias.push({ fecha: a.examen, tareas: [{ tipo: 'examen' }] })
+  return dias
+}
+
+// ---------- Crear material a partir de texto ----------
+export function tarjetasDeApuntes(texto) {
+  const vistas = new Set()
+  return texto.split('\n').flatMap((l) => {
+    const m = l.match(/^\s*(?:[-*•]\s*)?([^#:|]{2,90}?)\s*:\s+(\S.{2,})$/)
+    if (!m || vistas.has(m[1].toLowerCase())) return []
+    vistas.add(m[1].toLowerCase())
+    return [{ frente: m[1].trim(), dorso: m[2].trim() }]
+  })
+}
+
+/* Una línea por elemento:
+   pregunta | respuesta                       -> tarjeta
+   T: enunciado | correcta | mala | mala…     -> test
+   V: enunciado | explicación                 -> verdadero   (F: falso)
+   A: enunciado | respuesta modelo            -> abierta */
+export function leerMaterial(texto) {
+  const tarjetas = [], preguntas = [], errores = []
+  texto.split('\n').forEach((cruda, i) => {
+    const linea = cruda.trim()
+    if (!linea || /^```/.test(linea)) return
+    const m = linea.match(/^([TVFA])\s*:\s*(.*)$/i)
+    const p = (m ? m[2] : linea).split('|').map((x) => x.trim())
+    const tipo = m?.[1].toUpperCase()
+    if (tipo === 'T' && p[0] && new Set(p.slice(1).filter(Boolean)).size >= 2) {
+      preguntas.push({ tipo: 'test', enunciado: p[0], opciones: [...new Set(p.slice(1).filter(Boolean))], explicacion: '' })
+    } else if ((tipo === 'V' || tipo === 'F') && p[0]) {
+      preguntas.push({ tipo: 'vf', enunciado: p[0], verdadero: tipo === 'V', explicacion: p.slice(1).join(' | ') })
+    } else if (tipo === 'A' && p[0] && p[1]) {
+      preguntas.push({ tipo: 'abierta', enunciado: p[0], explicacion: p.slice(1).join(' | ') })
+    } else if (!tipo && p[0] && p[1]) {
+      tarjetas.push({ frente: p[0], dorso: p.slice(1).join(' | ') })
+    } else errores.push(i + 1)
+  })
+  return { tarjetas, preguntas, errores }
+}
+
+// ---------- Tests ----------
+export function mezclar(lista, azar = Math.random) {
+  const l = [...lista]
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] }
+  return l
+}
+// En test y vf, `correcta` es el texto de la opción buena. Con tarjetas suficientes crea preguntas de opciones.
+export function crearTest({ tarjetas, preguntas }, aid, { tid, max = 10, abiertas = true, azar = Math.random } = {}) {
+  const mias = preguntas.filter((q) => q.aid === aid && (!tid || q.tid === tid) && (abiertas || q.tipo !== 'abierta')).map((q) => ({
+    clave: q.id, qid: q.id, tipo: q.tipo, enunciado: q.enunciado, explicacion: q.explicacion,
+    opciones: q.tipo === 'test' ? mezclar(q.opciones, azar) : q.tipo === 'vf' ? ['Verdadero', 'Falso'] : null,
+    correcta: q.tipo === 'test' ? q.opciones[0] : q.tipo === 'vf' ? (q.verdadero ? 'Verdadero' : 'Falso') : null,
+  }))
+  const todas = tarjetas.filter((t) => t.aid === aid)
+  const deTarjetas = todas.filter((t) => !tid || t.tid === tid).flatMap((t) => {
+    const cerca = mezclar(todas.filter((o) => o.tid === t.tid), azar), lejos = mezclar(todas.filter((o) => o.tid !== t.tid), azar)
+    const malas = [...new Set([...cerca, ...lejos].map((o) => o.dorso))].filter((d) => d !== t.dorso).slice(0, 3)
+    return malas.length < 2 ? [] : [{ clave: t.id, cid: t.id, tipo: 'test', enunciado: t.frente, explicacion: '', opciones: mezclar([t.dorso, ...malas], azar), correcta: t.dorso }]
+  })
+  const propias = mezclar(mias, azar).slice(0, max)
+  return mezclar([...propias, ...mezclar(deTarjetas, azar).slice(0, max - propias.length)], azar)
+}
+
+// ---------- Mapa y racha ----------
+// Un título (#) o un guion (-) de los apuntes es una rama del tema.
+export const ramas = (apuntes) => apuntes.split('\n').flatMap((l) => {
+  const m = l.match(/^\s*(?:#+|[-*•])\s*(.+)$/)
+  return m ? [m[1].split(/:\s/)[0].trim().slice(0, 60)] : []
+})
+export function racha(dias, hoy) {
+  let d = dias[hoy] ? hoy : sumar(hoy, -1), n = 0
+  while (dias[d]) { n++; d = sumar(d, -1) }
+  return n
+}
+
+// ---------- Datos guardados ----------
+export const VACIO = { version: 1, asignaturas: [], tarjetas: [], preguntas: [], hechas: {}, dias: {}, simulacros: [] }
+const txt = (x) => (typeof x === 'string' ? x : '')
+const lista = (x) => (Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [])
+const num = (x, def) => (Number.isFinite(x) && x >= 0 ? x : def)
+const marcas = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([, v]) => v).map(([k]) => [k, true])) : {})
+
+// Comprueba una copia: lanza error si no es de Fokus y descarta lo que esté roto.
+export function validar(d, hoy = hoyISO()) {
+  if (!d || typeof d !== 'object' || d.version !== 1 || !Array.isArray(d.asignaturas)) throw new Error('El archivo no es una copia de Fokus.')
+  const asignaturas = lista(d.asignaturas).filter((a) => txt(a.id) && txt(a.nombre) && esFecha(a.examen)).map((a) => ({
+    id: a.id, nombre: a.nombre, examen: a.examen,
+    temas: lista(a.temas).filter((t) => txt(t.id) && txt(t.nombre)).map((t) => ({ id: t.id, nombre: t.nombre, apuntes: txt(t.apuntes), visto: esFecha(t.visto) ? t.visto : null })),
+  }))
+  const temas = new Map(asignaturas.map((a) => [a.id, new Set(a.temas.map((t) => t.id))]))
+  const suyo = (x) => txt(x.id) && temas.get(x.aid)?.has(x.tid)
+  return {
+    version: 1, asignaturas,
+    tarjetas: lista(d.tarjetas).filter((t) => suyo(t) && txt(t.frente) && txt(t.dorso)).map((t) => ({ id: t.id, aid: t.aid, tid: t.tid, frente: t.frente, dorso: t.dorso, intervalo: num(t.intervalo, 0), facilidad: Math.min(3, Math.max(1.3, num(t.facilidad, 2.3))), proxima: esFecha(t.proxima) ? t.proxima : hoy, fallos: num(t.fallos, 0), vistas: num(t.vistas, 0) })),
+    preguntas: lista(d.preguntas).filter((q) => suyo(q) && txt(q.enunciado) && (q.tipo === 'vf' || (q.tipo === 'abierta' && txt(q.explicacion)) || (q.tipo === 'test' && Array.isArray(q.opciones) && q.opciones.length > 1 && q.opciones.every(txt)))).map((q) => ({ id: q.id, aid: q.aid, tid: q.tid, tipo: q.tipo, enunciado: q.enunciado, explicacion: txt(q.explicacion), ...(q.tipo === 'test' && { opciones: q.opciones }), ...(q.tipo === 'vf' && { verdadero: !!q.verdadero }) })),
+    hechas: marcas(d.hechas), dias: marcas(d.dias),
+    simulacros: lista(d.simulacros).filter((s) => temas.has(s.aid) && esFecha(s.fecha) && Number.isFinite(s.nota)).map((s) => ({ aid: s.aid, fecha: s.fecha, nota: s.nota })),
+  }
+}

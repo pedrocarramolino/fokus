@@ -24,8 +24,8 @@ export const Icono = ({ n, t = 20 }) => (
 )
 export const Ficha = ({ n }) => <span className="ficha"><Icono n={n} t={26} /></span>
 
-export const Logo = () => (
-  <a className="logo" href="#inicio" aria-label="Fokus, inicio">
+export const Logo = ({ a = '#inicio' }) => (
+  <a className="logo" href={a} aria-label="Fokus, inicio">
     <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12V8a4 4 0 0 1 4-4h4M20 4h4a4 4 0 0 1 4 4v4M28 20v4a4 4 0 0 1-4 4h-4M12 28H8a4 4 0 0 1-4-4v-4" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" /><circle cx="16" cy="16" r="5" fill="#1554f0" /></svg>
     fokus
   </a>

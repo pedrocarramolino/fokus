@@ -1,0 +1,86 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as l from './logica.js'
+
+const HOY = '2027-01-30'
+const asig = (n, dias, visto = []) => ({ id: 'a', nombre: 'X', examen: l.sumar(HOY, dias), temas: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, nombre: `T${i}`, apuntes: '', visto: visto[i] ?? null })) })
+const carta = (id, extra = {}) => ({ ...l.nuevaTarjeta('a', 't0', `P${id}`, `R${id}`, HOY), id, ...extra })
+
+test('fechas: cambio de mes, año, bisiesto y horario de verano', () => {
+  assert.equal(l.sumar('2027-02-28', 1), '2027-03-01')
+  assert.equal(l.sumar('2028-02-28', 1), '2028-02-29')
+  assert.equal(l.sumar('2026-12-31', 1), '2027-01-01')
+  assert.equal(l.faltan('2027-03-27', '2027-03-29'), 2)
+  assert.ok(!l.esFecha('2027-02-30') && !l.esFecha('hola') && l.esFecha(HOY))
+})
+
+test('repaso: los aciertos se espacian, el fallo vuelve hoy y nada pasa del examen', () => {
+  let t = carta('1')
+  const pasos = []
+  for (let i = 0; i < 4; i++) { t = l.calificar(t, 2, HOY, l.sumar(HOY, 365)); pasos.push(t.intervalo) }
+  assert.deepEqual(pasos, [1, 3, 7, 16])
+  const f = l.calificar(t, 0, HOY)
+  assert.equal(f.proxima, HOY); assert.equal(f.fallos, 1)
+  for (const n of [1, 2, 3]) for (let d = 2; d < 20; d++) {
+    const r = l.calificar(t, n, HOY, l.sumar(HOY, d))
+    assert.ok(r.proxima > HOY && r.proxima < l.sumar(HOY, d))
+  }
+})
+
+test('plan: cada tema pendiente sale una vez, antes del examen', () => {
+  for (const n of [0, 1, 3, 12, 40]) for (const d of [1, 2, 3, 7, 30, 120]) {
+    const cal = l.calendario(asig(n, d), [], HOY)
+    const ids = cal.flatMap((x) => x.tareas.filter((t) => t.tipo === 'tema').map((t) => t.tid))
+    assert.equal(new Set(ids).size, n); assert.equal(ids.length, n)
+    assert.equal(cal.at(-1).tareas[0].tipo, 'examen')
+    if (n && d >= 3) assert.ok(cal.some((x) => x.tareas.some((t) => t.tipo === 'simulacro')))
+  }
+})
+
+test('plan: marcar un tema hoy no añade otro a hoy', () => {
+  const deHoy = (a) => l.calendario(a, [], HOY)[0].tareas.filter((t) => t.tipo === 'tema').map((t) => t.tid)
+  const antes = deHoy(asig(12, 6))
+  assert.deepEqual(deHoy(asig(12, 6, antes.map(() => HOY))), antes)
+})
+
+test('plan: examen hoy y pasado', () => {
+  assert.deepEqual(l.calendario(asig(2, 0), [carta('1')], HOY)[0].tareas.map((t) => t.tipo), ['repaso', 'examen'])
+  assert.deepEqual(l.calendario(asig(2, -1), [], HOY), [])
+})
+
+test('apuntes: saca tarjetas de «término: definición»', () => {
+  assert.deepEqual(l.tarjetasDeApuntes('# Tema: uno\n- Ósmosis: paso de agua\nTexto suelto\nósmosis: repetida\nhttps://x.es\nHora 10:30'), [{ frente: 'Ósmosis', dorso: 'paso de agua' }])
+})
+
+test('material: lee todos los formatos y señala líneas malas', () => {
+  const m = l.leerMaterial('¿Capital? | París\nT: 2+2 | 4 | 5 | 6\nV: El agua moja\nF: La Tierra es plana | Es un geoide\nA: Explica X | Porque sí\n\nmal\nT: sola | una')
+  assert.equal(m.tarjetas.length, 1)
+  assert.deepEqual(m.preguntas.map((q) => q.tipo), ['test', 'vf', 'vf', 'abierta'])
+  assert.deepEqual([m.preguntas[1].verdadero, m.preguntas[2].verdadero], [true, false])
+  assert.deepEqual(m.errores, [7, 8])
+})
+
+test('test: la correcta siempre está entre opciones sin repetir', () => {
+  const tarjetas = Array.from({ length: 6 }, (_, i) => carta(String(i)))
+  const preguntas = l.leerMaterial('T: x | bien | mal\nF: y\nA: z | modelo').preguntas.map((q, i) => ({ ...q, id: `q${i}`, aid: 'a', tid: 't0' }))
+  for (let i = 0; i < 50; i++) {
+    const t = l.crearTest({ tarjetas, preguntas }, 'a', { max: 8 })
+    assert.equal(t.length, 8)
+    for (const q of t.filter((x) => x.opciones)) { assert.ok(q.opciones.includes(q.correcta)); assert.equal(new Set(q.opciones).size, q.opciones.length) }
+  }
+  assert.ok(l.crearTest({ tarjetas, preguntas }, 'a', { abiertas: false }).every((q) => q.tipo !== 'abierta'))
+  assert.equal(l.crearTest({ tarjetas: tarjetas.slice(0, 2), preguntas: [] }, 'a').length, 0)
+})
+
+test('racha: cuenta hasta hoy o ayer', () => {
+  const d = { [HOY]: true, [l.sumar(HOY, -1)]: true, [l.sumar(HOY, -3)]: true }
+  assert.equal(l.racha(d, HOY), 2); assert.equal(l.racha(d, l.sumar(HOY, 1)), 2); assert.equal(l.racha(d, l.sumar(HOY, 2)), 0)
+})
+
+test('copia: conserva lo válido, limpia lo roto y rechaza otros archivos', () => {
+  const buena = { ...l.VACIO, asignaturas: [asig(1, 5)], tarjetas: [carta('1')] }
+  assert.deepEqual(l.validar(JSON.parse(JSON.stringify(buena)), HOY), buena)
+  const rota = l.validar({ version: 1, asignaturas: [asig(1, 5), { id: 'z' }, null], tarjetas: [carta('1', { proxima: 'x' }), carta('2', { aid: 'no' })], preguntas: 'no' }, HOY)
+  assert.equal(rota.asignaturas.length, 1); assert.equal(rota.tarjetas.length, 1); assert.equal(rota.tarjetas[0].proxima, HOY)
+  for (const x of [null, [], {}, { version: 2, asignaturas: [] }]) assert.throws(() => l.validar(x))
+})

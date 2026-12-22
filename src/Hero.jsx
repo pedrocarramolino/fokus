@@ -58,7 +58,7 @@ function Plan({ objetivo }) {
 
 const ESCENAS = ['Plan', 'Test', 'Flashcards']
 
-export default function Hero({ objetivo, onCrear, creado }) {
+export default function Hero({ objetivo, onCrear, creado, onEmpezar }) {
   const [escena, setEscena] = useState(0)
   const [auto, setAuto] = useState(true)
   useEffect(() => { if (creado) { setEscena(0); setAuto(false) } }, [creado])
@@ -74,7 +74,7 @@ export default function Hero({ objetivo, onCrear, creado }) {
         <Buscador id="objetivo" onCrear={onCrear} />
         <p className="subtitulo">{hero.subtitulo}</p>
         <div className="escena" key={`${escena}-${creado}`}>
-          {escena === 0 && <Plan objetivo={objetivo} />}
+          {escena === 0 && <div className="con-accion"><Plan objetivo={objetivo} />{creado > 0 && <button className="boton" onClick={onEmpezar}>Guardar y añadir temas</button>}</div>}
           {escena === 1 && <Test />}
           {escena === 2 && <Flashcard />}
         </div>
