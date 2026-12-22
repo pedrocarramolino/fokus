@@ -30,7 +30,7 @@ export default function Estudio({ ruta }) {
         <Logo a="#/hoy" />
         <nav aria-label="Principal"><a href="#/hoy" aria-current={vista === 'hoy' ? 'page' : undefined}>Hoy</a><a href="#/ajustes" aria-current={vista === 'ajustes' ? 'page' : undefined}>Ajustes</a></nav>
         <EstadoNube />
-        <a className="boton chico" href="#/nueva">Nueva asignatura</a>
+        <a className="boton chico" href="#/nueva" aria-label="Nueva asignatura">Nueva<span className="ancho-si"> asignatura</span></a>
       </header>
       {aviso && <p className="alerta" role="alert">{aviso}</p>}
       <main>{pagina}</main>
